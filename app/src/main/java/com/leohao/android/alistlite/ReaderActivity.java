@@ -81,6 +81,10 @@ public class ReaderActivity extends AppCompatActivity {
 
     public static final String EXTRA_PATH = "book_path";
     public static final String EXTRA_TITLE = "book_title";
+    /** Archive conteneur si le livre est une entrée d'archive (ZIP/RAR/7z). */
+    public static final String EXTRA_ARCHIVE_PATH = "archive_path";
+    /** Chemin intérieur à l'archive si le livre est une entrée d'archive. */
+    public static final String EXTRA_INNER_PATH = "inner_path";
 
     private static final String TAG = "TeraBookReader";
     private static final int READER_DAY_BG = 0xFFFAF5EC;
@@ -97,6 +101,8 @@ public class ReaderActivity extends AppCompatActivity {
 
     private String bookPath;
     private String bookTitle;
+    private String archivePath;
+    private String innerPath;
     private File localFile;
     private BookStore store;
     private Mode mode = Mode.UNSUPPORTED;
@@ -144,6 +150,8 @@ public class ReaderActivity extends AppCompatActivity {
 
         bookPath = getIntent().getStringExtra(EXTRA_PATH);
         bookTitle = getIntent().getStringExtra(EXTRA_TITLE);
+        archivePath = getIntent().getStringExtra(EXTRA_ARCHIVE_PATH);
+        innerPath = getIntent().getStringExtra(EXTRA_INNER_PATH);
         if (TextUtils.isEmpty(bookPath)) {
             Toast.makeText(this, "Livre introuvable", Toast.LENGTH_SHORT).show();
             finish();
@@ -255,14 +263,21 @@ public class ReaderActivity extends AppCompatActivity {
                 } catch (Exception ignored) {
                 }
                 api.login(username, password);
-                api.download(bookPath, localFile, percent -> ui.post(() -> {
+                OpenListApi.ProgressCallback callback = percent -> ui.post(() -> {
                     if (percent >= 0) {
                         pbDownload.setProgress(percent);
                         tvDownloadPercent.setText(percent + " %");
                     } else {
                         tvDownloadPercent.setText("…");
                     }
-                }));
+                });
+                if (!TextUtils.isEmpty(archivePath)) {
+                    // Livre dans une archive : seul ce fichier est extrait,
+                    // jamais l'archive entière (plusieurs Go).
+                    api.downloadArchiveEntry(archivePath, innerPath, localFile, callback);
+                } else {
+                    api.download(bookPath, localFile, callback);
+                }
                 store.registerDownloaded(bookPath);
                 ui.post(() -> llDownloading.setVisibility(View.GONE));
                 openLocalFile();
@@ -284,6 +299,12 @@ public class ReaderActivity extends AppCompatActivity {
             if (BookFormats.PDF.contains(ext)) {
                 initPdf();
                 ui.post(() -> {
+                    if (!TextUtils.isEmpty(archivePath) && tryOpenExternalSilent()) {
+                        // PDF d'archive : visionneuse système complète (zoom, recherche…)
+                        // quand elle existe ; sinon repli sur le lecteur intégré ci-dessous.
+                        finish();
+                        return;
+                    }
                     mode = Mode.PDF;
                     svText.setVisibility(View.GONE);
                     pdfContainer.setVisibility(View.VISIBLE);
@@ -720,18 +741,26 @@ public class ReaderActivity extends AppCompatActivity {
         return FileProvider.getUriForFile(this, getPackageName() + ".fileprovider", localFile);
     }
 
+    /** Tente d'ouvrir le fichier local dans une application externe. @return true si une app a répondu. */
+    private boolean tryOpenExternalSilent() {
+        try {
+            String ext = BookFormats.extensionOf(localFile.getName());
+            Intent intent = new Intent(Intent.ACTION_VIEW);
+            intent.setDataAndType(localFileUri(), mimeFor(ext));
+            intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            startActivity(intent);
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
     private void openExternal() {
         if (localFile == null || !localFile.exists()) {
             Toast.makeText(this, "Fichier non téléchargé", Toast.LENGTH_SHORT).show();
             return;
         }
-        String ext = BookFormats.extensionOf(localFile.getName());
-        Intent intent = new Intent(Intent.ACTION_VIEW);
-        intent.setDataAndType(localFileUri(), mimeFor(ext));
-        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-        try {
-            startActivity(intent);
-        } catch (ActivityNotFoundException e) {
+        if (!tryOpenExternalSilent()) {
             Toast.makeText(this, "Aucune application de lecture trouvée. "
                     + "Installez Librera ou Moon+ Reader.", Toast.LENGTH_LONG).show();
         }

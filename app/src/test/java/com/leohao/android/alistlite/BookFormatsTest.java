@@ -22,8 +22,20 @@ public class BookFormatsTest {
         assertTrue(BookFormats.isBookFile("bd.cbz"));
         assertFalse(BookFormats.isBookFile("photo.jpg"));
         assertFalse(BookFormats.isBookFile("film.mkv"));
-        assertFalse(BookFormats.isBookFile("archive.zip"));
+        assertFalse(BookFormats.isBookFile("archive.tar"));
         assertFalse(BookFormats.isBookFile("sans-extension"));
+        // Les archives de livres (ex. books_part_1.zip) sont des collections navigables.
+        assertTrue(BookFormats.isBookFile("books_part_1.zip"));
+        assertTrue(BookFormats.isBookFile("collection.RAR"));
+        assertTrue(BookFormats.isBookFile("collection.7z"));
+    }
+
+    @Test
+    public void archiveFilesAreDetected() {
+        assertTrue(BookFormats.isArchiveFile("books_part_1.zip"));
+        assertTrue(BookFormats.isArchiveFile("livres.7z"));
+        assertFalse(BookFormats.isArchiveFile("Dune.pdf"));
+        assertFalse(BookFormats.isArchiveFile("archive.tar"));
     }
 
     @Test
