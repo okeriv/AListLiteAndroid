@@ -6,13 +6,21 @@ name: APK simple à télécharger
 #  - ne crée ni tag ni release : le résultat est une pièce jointe (artifact) du run
 #  - se lance à la main : Actions → APK simple à télécharger → Run workflow (branche master)
 # Le moteur OpenList (Go) doit être recompilé car l'AAR n'est pas dans le dépôt :
-# le run est donc long (souvent 15 à 40 minutes), c'est normal.
+# sans cache, le run est donc long (souvent 15 à 40 minutes), c'est normal.
+# Cache (mémoire inter-runs) : l'AAR compilé est réutilisé tant que la version
+# OpenList visée (dernière publiée au moment du run — c'est celle que
+# install_alist.sh télécharge) et les scripts de build n'ont pas changé.
+# Les corrections d'interface habituelles ne changent ni l'un ni l'autre :
+# elles retrouvent l'AAR en cache et le run ne prend que quelques minutes.
 
 on:
   workflow_dispatch:
 
 permissions:
   contents: read
+
+env:
+  GO_VERSION: '1.24.1'
 
 jobs:
   build:
@@ -22,13 +30,64 @@ jobs:
       - name: 1-Code
         uses: actions/checkout@v4
 
-      - name: 2-Go
+      - name: 2-Version OpenList visée
+        id: openlist-tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Même logique que install_alist.sh : API releases/latest (token, 3 tentatives),
+          # repli git ls-remote. Le tag résolu sert de clé au cache de l'AAR.
+          tag=""
+          i=1
+          while [ "$i" -le 3 ]; do
+            body=$(curl -s -k -f --max-time 30 \
+              -H "Authorization: Bearer $GH_TOKEN" \
+              -H "Accept: application/vnd.github+json" \
+              "https://api.github.com/repos/OpenListTeam/OpenList/releases/latest" 2>/dev/null || true)
+            cand=$(printf '%s' "$body" | grep -o '"tag_name": *"[^"]*"' | head -1 | cut -d'"' -f4)
+            case "$cand" in
+              v[0-9]*) tag="$cand"; break ;;
+            esac
+            i=$((i + 1))
+            sleep 5
+          done
+          if [ -z "$tag" ]; then
+            tag=$(git ls-remote --tags --refs --sort=-v:refname \
+              https://github.com/OpenListTeam/OpenList.git 'v*' 2>/dev/null \
+              | head -1 | sed 's#.*refs/tags/##')
+          fi
+          case "$tag" in
+            v[0-9]*) ;;
+            *) echo "::error::Version OpenList introuvable"; exit 1 ;;
+          esac
+          echo "OpenList visé : $tag"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+      - name: 3-Go
         uses: actions/setup-go@v4
         with:
-          go-version: 1.24.1
+          go-version: ${{ env.GO_VERSION }}
           cache-dependency-path: ${{ github.workspace }}/AListLib/sources/go.sum
 
-      - name: 3-Java et SDK Android
+      - name: 4-Cache du moteur OpenList compilé
+        id: aar-cache
+        uses: actions/cache@v4
+        with:
+          path: app/libs
+          key: aar-${{ steps.openlist-tag.outputs.tag }}-go${{ env.GO_VERSION }}-${{ hashFiles('AListLib/scripts/build_aar.sh', 'AListLib/scripts/install_alist.sh', 'AListLib/scripts/install_gomobile.sh', 'AListLib/scripts/patch_frontend_compat.py', 'AListLib/sources/alistlib/**', 'AListLib/sources/alitvlib/**', 'app/src/main/res/drawable/alistlite.png') }}
+          # Pas de restore-keys : un AAR compilé pour une autre version OpenList
+          # ne doit jamais être réutilisé (clé exacte uniquement).
+
+      - name: 5-Cache de compilation Go
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/go-build
+          key: gobuild-${{ steps.openlist-tag.outputs.tag }}-go${{ env.GO_VERSION }}-${{ hashFiles('AListLib/scripts/build_aar.sh', 'AListLib/scripts/install_alist.sh') }}
+          restore-keys: |
+            gobuild-${{ steps.openlist-tag.outputs.tag }}-
+            gobuild-
+
+      - name: 6-Java et SDK Android
         uses: actions/setup-java@v4
         with:
           java-version: '17'
@@ -37,7 +96,8 @@ jobs:
           android-sdk-build-tools-version: '30.0.2'
           android-sdk-platforms: 'android-34'
 
-      - name: 4-Fabriquer le moteur OpenList (long)
+      - name: 7-Fabriquer le moteur OpenList (long, sauté si déjà en cache)
+        if: steps.aar-cache.outputs.cache-hit != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           BUILD_RETRIES: '3'
@@ -56,12 +116,12 @@ jobs:
             sleep 20
           done
 
-      - name: 5-Fabriquer l'APK
+      - name: 8-Fabriquer l'APK
         run: |
           chmod +x gradlew
           ./gradlew :app:assembleDebug
 
-      - name: 6-Instructions
+      - name: 9-Instructions
         run: |
           {
             echo "## Télécharger l'application"
@@ -71,7 +131,7 @@ jobs:
             echo "(autorisez l'installation depuis le navigateur si Android le demande)."
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: 7-Publier l'APK en pièce jointe du run
+      - name: 10-Publier l'APK en pièce jointe du run
         uses: actions/upload-artifact@v4
         with:
           name: terabook-apk
