@@ -20,6 +20,16 @@
         <item name="android:windowTitleBackgroundStyle">@null</item>
     </style>
 
+    <!-- ===== TeraBook 新界面（阅读器优先，独立于旧主题色预设） ===== -->
+    <style name="Theme.TeraBook" parent="Theme.AList">
+        <item name="android:windowBackground">@color/book_bg</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="colorPrimary">@color/book_accent</item>
+        <item name="colorPrimaryDark">@color/book_hero_start</item>
+        <item name="colorAccent">@color/book_accent</item>
+    </style>
+
     <!-- ===== 主题色预设（只改 colorPrimary / colorAccent，其余继承） ===== -->
     <style name="Theme.AList.Purple">
         <item name="colorPrimary">#AF52DE</item>

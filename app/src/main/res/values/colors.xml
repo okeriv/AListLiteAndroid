@@ -29,4 +29,18 @@
     <!-- 菜单专用色（引用 iOS 色板） -->
     <color name="menu_text_color">#1C1C1E</color>
     <color name="menu_background_color">#FFFFFF</color>
+
+    <!-- ===== TeraBook 新界面：纸色 / 墨色 / 深绿 + 陶土 ===== -->
+    <color name="book_bg">#FAF5EC</color>
+    <color name="book_surface">#FFFFFF</color>
+    <color name="book_hero_start">#15302A</color>
+    <color name="book_hero_end">#2F5D4A</color>
+    <color name="book_ink">#211A13</color>
+    <color name="book_ink_secondary">#7A6F61</color>
+    <color name="book_accent">#B3541E</color>
+    <color name="book_accent_soft">#F3E3D3</color>
+    <color name="book_gold">#D9A441</color>
+    <color name="book_line">#E9DFCE</color>
+    <color name="book_on_hero">#F7EFE0</color>
+    <color name="book_on_hero_dim">#BFD2C6</color>
 </resources>

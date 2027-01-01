@@ -2,4 +2,6 @@
 <paths>
     <!-- 排障包临时文件：发邮件附件用 -->
     <cache-path name="diag" path="diag/"/>
+    <!-- TeraBook : livres téléchargés (cache) partagés / ouverts en externe -->
+    <cache-path name="books" path="books/"/>
 </paths>

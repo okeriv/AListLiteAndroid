@@ -29,4 +29,17 @@
     <!-- 菜单专用色 -->
     <color name="menu_text_color">#FFFFFF</color>
     <color name="menu_background_color">#2C2C2E</color>
+
+    <!-- ===== TeraBook 新界面（暗色） ===== -->
+    <color name="book_bg">#14100D</color>
+    <color name="book_surface">#221C17</color>
+    <color name="book_hero_start">#0E231C</color>
+    <color name="book_hero_end">#234537</color>
+    <color name="book_ink">#F3EAD9</color>
+    <color name="book_ink_secondary">#A79B8A</color>
+    <color name="book_accent">#E08A4C</color>
+    <color name="book_accent_soft">#3A2B20</color>
+    <color name="book_line">#3A332B</color>
+    <color name="book_on_hero">#F7EFE0</color>
+    <color name="book_on_hero_dim">#9FB8AA</color>
 </resources>

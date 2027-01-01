@@ -1,0 +1,322 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- TeraBook — Lecteur intégré (PDF page par page, EPUB/TXT défilants) -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/reader_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:background="@color/book_bg">
+
+    <!-- Barre supérieure du lecteur -->
+    <LinearLayout
+        android:id="@+id/reader_top_bar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:background="@drawable/bg_reader_bar"
+        android:paddingStart="6dp"
+        android:paddingEnd="6dp"
+        android:paddingTop="6dp"
+        android:paddingBottom="6dp">
+
+        <ImageButton
+            android:id="@+id/btn_reader_back"
+            android:layout_width="42dp"
+            android:layout_height="42dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:src="@drawable/ic_tb_chevron_left"
+            android:tint="@color/book_ink"
+            android:contentDescription="Retour" />
+
+        <TextView
+            android:id="@+id/tv_reader_title"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:maxLines="1"
+            android:ellipsize="end"
+            android:textSize="16sp"
+            android:textStyle="bold"
+            android:fontFamily="serif"
+            android:textColor="@color/book_ink" />
+
+        <ImageButton
+            android:id="@+id/btn_reader_toc"
+            android:layout_width="42dp"
+            android:layout_height="42dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:src="@drawable/ic_tb_list"
+            android:tint="@color/book_ink"
+            android:contentDescription="Sommaire" />
+
+        <ImageButton
+            android:id="@+id/btn_reader_night"
+            android:layout_width="42dp"
+            android:layout_height="42dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:src="@drawable/ic_tb_moon"
+            android:tint="@color/book_ink"
+            android:contentDescription="Mode nuit" />
+
+        <ImageButton
+            android:id="@+id/btn_reader_font_minus"
+            android:layout_width="42dp"
+            android:layout_height="42dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:src="@drawable/ic_tb_text_size"
+            android:tint="@color/book_ink"
+            android:contentDescription="Réduire la police" />
+
+        <ImageButton
+            android:id="@+id/btn_reader_font_plus"
+            android:layout_width="42dp"
+            android:layout_height="42dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:src="@drawable/ic_tb_text_size"
+            android:tint="@color/book_accent"
+            android:contentDescription="Augmenter la police" />
+    </LinearLayout>
+
+    <!-- Zone de lecture -->
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+
+        <!-- Mode texte (EPUB / TXT) -->
+        <ScrollView
+            android:id="@+id/sv_text"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:fillViewport="true">
+
+            <TextView
+                android:id="@+id/tv_text"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:paddingStart="26dp"
+                android:paddingEnd="26dp"
+                android:paddingTop="24dp"
+                android:paddingBottom="36dp"
+                android:lineSpacingMultiplier="1.55"
+                android:textSize="19sp"
+                android:textColor="@color/book_ink"
+                android:fontFamily="serif" />
+        </ScrollView>
+
+        <!-- Mode PDF -->
+        <FrameLayout
+            android:id="@+id/pdf_container"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:visibility="gone">
+
+            <ImageView
+                android:id="@+id/iv_pdf_page"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:scaleType="fitCenter"
+                android:background="#FFFFFF" />
+
+            <View
+                android:id="@+id/tap_prev"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="0" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:orientation="horizontal">
+
+                <View
+                    android:id="@+id/tap_zone_prev"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:background="@android:color/transparent" />
+
+                <View
+                    android:id="@+id/tap_zone_center"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:background="@android:color/transparent" />
+
+                <View
+                    android:id="@+id/tap_zone_next"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:background="@android:color/transparent" />
+            </LinearLayout>
+        </FrameLayout>
+
+        <!-- Format non pris en charge : actions externes -->
+        <LinearLayout
+            android:id="@+id/ll_unsupported"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:orientation="vertical"
+            android:gravity="center_horizontal"
+            android:paddingStart="36dp"
+            android:paddingEnd="36dp"
+            android:visibility="gone">
+
+            <ImageView
+                android:layout_width="56dp"
+                android:layout_height="56dp"
+                android:src="@drawable/ic_tb_open_book"
+                android:tint="@color/book_accent" />
+
+            <TextView
+                android:id="@+id/tv_unsupported_msg"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:gravity="center"
+                android:textSize="15sp"
+                android:lineSpacingMultiplier="1.3"
+                android:textColor="@color/book_ink" />
+
+            <TextView
+                android:id="@+id/btn_open_external"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="20dp"
+                android:background="@drawable/bg_chip_selected"
+                android:focusable="true"
+                android:clickable="true"
+                android:paddingStart="20dp"
+                android:paddingEnd="20dp"
+                android:paddingTop="11dp"
+                android:paddingBottom="11dp"
+                android:text="Ouvrir avec une autre application"
+                android:textSize="14sp"
+                android:textStyle="bold"
+                android:textColor="#FFFFFF" />
+
+            <TextView
+                android:id="@+id/btn_share_file"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:background="@drawable/bg_chip"
+                android:focusable="true"
+                android:clickable="true"
+                android:paddingStart="20dp"
+                android:paddingEnd="20dp"
+                android:paddingTop="11dp"
+                android:paddingBottom="11dp"
+                android:text="Partager le fichier"
+                android:textSize="14sp"
+                android:textStyle="bold"
+                android:textColor="@color/book_ink" />
+        </LinearLayout>
+
+        <!-- Téléchargement depuis Terabox -->
+        <LinearLayout
+            android:id="@+id/ll_downloading"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:orientation="vertical"
+            android:gravity="center_horizontal"
+            android:paddingStart="40dp"
+            android:paddingEnd="40dp"
+            android:visibility="gone">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Récupération depuis Terabox…"
+                android:textSize="17sp"
+                android:textStyle="bold"
+                android:fontFamily="serif"
+                android:textColor="@color/book_ink" />
+
+            <TextView
+                android:id="@+id/tv_download_title"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:gravity="center"
+                android:maxLines="2"
+                android:ellipsize="end"
+                android:textSize="14sp"
+                android:textColor="@color/book_ink_secondary" />
+
+            <ProgressBar
+                android:id="@+id/pb_download"
+                style="?android:attr/progressBarStyleHorizontal"
+                android:layout_width="match_parent"
+                android:layout_height="8dp"
+                android:layout_marginTop="20dp"
+                android:max="100"
+                android:progress="0"
+                android:progressDrawable="@drawable/bg_book_progress" />
+
+            <TextView
+                android:id="@+id/tv_download_percent"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="0 %"
+                android:textSize="13sp"
+                android:textColor="@color/book_ink_secondary" />
+        </LinearLayout>
+    </FrameLayout>
+
+    <!-- Barre inférieure : pagination -->
+    <LinearLayout
+        android:id="@+id/reader_bottom_bar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:background="@drawable/bg_reader_bar"
+        android:paddingStart="8dp"
+        android:paddingEnd="8dp"
+        android:paddingTop="8dp"
+        android:paddingBottom="12dp"
+        android:visibility="gone">
+
+        <ImageButton
+            android:id="@+id/btn_page_prev"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:src="@drawable/ic_tb_chevron_left"
+            android:tint="@color/book_ink"
+            android:contentDescription="Précédent" />
+
+        <SeekBar
+            android:id="@+id/seek_page"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:max="100"
+            android:progress="0" />
+
+        <TextView
+            android:id="@+id/tv_page_label"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:minWidth="64dp"
+            android:gravity="center"
+            android:text="0 / 0"
+            android:textSize="13sp"
+            android:textColor="@color/book_ink_secondary" />
+
+        <ImageButton
+            android:id="@+id/btn_page_next"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:src="@drawable/ic_tb_chevron_right"
+            android:tint="@color/book_ink"
+            android:contentDescription="Suivant" />
+    </LinearLayout>
+</LinearLayout>
