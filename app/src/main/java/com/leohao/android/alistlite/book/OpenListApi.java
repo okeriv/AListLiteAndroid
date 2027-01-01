@@ -1,5 +1,6 @@
 package com.leohao.android.alistlite.book;
 
+import android.net.Uri;
 import android.text.TextUtils;
 
 import com.leohao.android.alistlite.util.AppLog;
@@ -190,6 +191,98 @@ public class OpenListApi {
     }
 
     /**
+     * Liste un dossier <b>à l'intérieur d'une archive</b> (ZIP/RAR/7z) via
+     * {@code POST /api/fs/archive/list}. Les entrées portent un chemin logique
+     * {@code <archive>!/<entrée>} et les références archive/intérieur.
+     * Seuls les dossiers et les fichiers livres/archives sont retournés.
+     */
+    public List<BookItem> listArchive(String archivePath, String innerPath, boolean refresh)
+            throws Exception {
+        String inner = normalizeInnerPath(innerPath);
+        JSONObject body = new JSONObject();
+        body.put("path", archivePath);
+        body.put("inner_path", inner);
+        body.put("password", "");
+        body.put("archive_pass", "");
+        body.put("page", 1);
+        body.put("per_page", 0);
+        body.put("refresh", refresh);
+        JSONObject resp = requestJson("POST", "/api/fs/archive/list", body);
+        checkOk(resp);
+        JSONObject data = resp.optJSONObject("data");
+        JSONArray arr = data == null ? null : data.optJSONArray("content");
+        List<BookItem> items = new ArrayList<>();
+        if (arr == null) {
+            return items;
+        }
+        for (int i = 0; i < arr.length(); i++) {
+            JSONObject obj = arr.optJSONObject(i);
+            if (obj == null) {
+                continue;
+            }
+            String name = obj.optString("name", "");
+            if (TextUtils.isEmpty(name)) {
+                continue;
+            }
+            boolean isDir = obj.optBoolean("is_dir", false);
+            if (!isDir && !BookFormats.isBookFile(name)) {
+                continue;
+            }
+            String childInner = joinInner(inner, name);
+            items.add(new BookItem(
+                    archivePath + "!" + childInner,
+                    name,
+                    isDir,
+                    obj.optLong("size", 0),
+                    parseModified(obj.optString("modified", "")),
+                    "",
+                    archivePath,
+                    childInner));
+        }
+        sortForDisplay(items);
+        return items;
+    }
+
+    /**
+     * Signature d'accès directe à une archive ({@code POST /api/fs/archive/meta}).
+     * Vide sauf si le dossier est protégé par mot de passe ou si le serveur
+     * exige une signature globale — auquel cas {@code /ae} la requiert.
+     */
+    public String getArchiveSign(String archivePath) throws Exception {
+        JSONObject body = new JSONObject();
+        body.put("path", archivePath);
+        body.put("password", "");
+        body.put("refresh", false);
+        JSONObject resp = requestJson("POST", "/api/fs/archive/meta", body);
+        checkOk(resp);
+        JSONObject data = resp.optJSONObject("data");
+        return data == null ? "" : data.optString("sign", "");
+    }
+
+    /** Normalise un chemin intérieur : "" = racine, sinon "/a/b" sans slash final. */
+    static String normalizeInnerPath(String innerPath) {
+        if (innerPath == null) {
+            return "";
+        }
+        String p = innerPath.trim();
+        if (p.isEmpty() || "/".equals(p)) {
+            return "";
+        }
+        if (!p.startsWith("/")) {
+            p = "/" + p;
+        }
+        while (p.endsWith("/")) {
+            p = p.substring(0, p.length() - 1);
+        }
+        return p;
+    }
+
+    static String joinInner(String baseInner, String name) {
+        String base = normalizeInnerPath(baseInner);
+        return base.isEmpty() ? "/" + name : base + "/" + name;
+    }
+
+    /**
      * Balayage récursif (BFS borné) du montage Terabox : collect uniquement
      * les fichiers livres (PDF/EPUB/TXT/MOBI…), dossiers exclus.
      */
@@ -232,7 +325,35 @@ public class OpenListApi {
      * Le fichier partiel est supprimé en cas d'échec.
      */
     public void download(String path, File dest, ProgressCallback callback) throws Exception {
-        String urlText = getRawUrl(path);
+        downloadUrl(getRawUrl(path), dest, callback);
+    }
+
+    /**
+     * Télécharge <b>un seul fichier</b> depuis une archive (ZIP/RAR/7z) vers
+     * {@code dest}, via l'endpoint d'extraction interne du serveur
+     * ({@code GET /ae/<archive>?inner=<entrée>&sign=<sign>}). Le serveur ne
+     * transmet que les octets de ce fichier : une archive de plusieurs Go
+     * ({@code books_part_*.zip}) n'est jamais rapatriée en entier.
+     */
+    public void downloadArchiveEntry(String archivePath, String innerPath, File dest,
+                                     ProgressCallback callback) throws Exception {
+        String sign = "";
+        try {
+            sign = getArchiveSign(archivePath);
+        } catch (Exception ignored) {
+            // Signature seulement requise pour les dossiers protégés : on tente sans.
+            sign = "";
+        }
+        StringBuilder url = new StringBuilder(baseUrl);
+        url.append("/ae").append(Uri.encode(archivePath, "/"));
+        url.append("?inner=").append(Uri.encode(normalizeInnerPath(innerPath), "/"));
+        if (!TextUtils.isEmpty(sign)) {
+            url.append("&sign=").append(Uri.encode(sign));
+        }
+        downloadUrl(url.toString(), dest, callback);
+    }
+
+    private void downloadUrl(String urlText, File dest, ProgressCallback callback) throws Exception {
         HttpURLConnection conn = null;
         InputStream in = null;
         OutputStream out = null;

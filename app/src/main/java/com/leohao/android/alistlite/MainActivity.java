@@ -111,6 +111,10 @@ public class MainActivity extends AppCompatActivity {
     // État bibliothèque (lus/écrits sur le thread UI, sauf scanCache écrit en bg puis publié via UI)
     private String mountPath;
     private String currentPath;
+    /** Non-null quand on navigue à l'intérieur d'une archive (ZIP/RAR/7z). */
+    private String archivePath;
+    /** Dossier courant dans l'archive ("" = racine de l'archive). */
+    private String archiveInnerPath = "";
     private ViewMode mode = ViewMode.FOLDER;
     private String extFilter = "";
     private String query = "";
@@ -153,6 +157,7 @@ public class MainActivity extends AppCompatActivity {
     private final Runnable searchDebounce = () -> {
         query = etSearch.getText().toString().trim();
         if (TextUtils.isEmpty(query)) {
+            clearArchive();
             mode = ViewMode.FOLDER;
             updateChipsUI();
             updateNavUI();
@@ -290,6 +295,10 @@ public class MainActivity extends AppCompatActivity {
                 loadAndRender(false);
                 return true;
             }
+            if (archivePath != null) {
+                backInArchive();
+                return true;
+            }
             if (mountPath != null && currentPath != null && !currentPath.equals(mountPath)) {
                 navigateTo(parentOf(currentPath));
                 return true;
@@ -353,6 +362,7 @@ public class MainActivity extends AppCompatActivity {
         });
 
         findViewById(R.id.nav_library).setOnClickListener(v -> {
+            clearArchive();
             mode = ViewMode.FOLDER;
             updateChipsUI();
             updateNavUI();
@@ -398,6 +408,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void onChipSelected(int index) {
+        clearArchive();
         switch (index) {
             case 0:
                 mode = ViewMode.ALL;
@@ -723,6 +734,8 @@ public class MainActivity extends AppCompatActivity {
         final String requestPath = currentPath;
         final String requestQuery = query;
         final String requestExt = extFilter;
+        final String requestArchivePath = archivePath;
+        final String requestArchiveInner = archiveInnerPath;
         setLoading(true);
         bg.execute(() -> {
             try {
@@ -747,17 +760,23 @@ public class MainActivity extends AppCompatActivity {
                         scanCache = null;
                     }
                     String path = requestPath;
-                    if (path == null || TextUtils.isEmpty(path)) {
-                        path = foundMount;
+                    List<BookItem> raw;
+                    if (requestArchivePath != null) {
+                        // Navigation à l'intérieur d'une archive (ZIP/RAR/7z).
+                        raw = client.listArchive(requestArchivePath, requestArchiveInner, forceRefresh);
+                    } else {
+                        if (path == null || TextUtils.isEmpty(path)) {
+                            path = foundMount;
+                        }
+                        raw = client.list(path, forceRefresh);
                     }
-                    List<BookItem> raw = client.list(path, forceRefresh);
                     items = new ArrayList<>();
                     for (BookItem item : raw) {
                         if (item.isDir || item.isBook()) {
                             items.add(item);
                         }
                     }
-                    final String effectivePath = path;
+                    final String effectivePath = path != null ? path : foundMount;
                     ui.post(() -> {
                         if (generation != loadGeneration) {
                             return;
@@ -843,11 +862,55 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void navigateTo(String path) {
+        clearArchive();
         currentPath = path;
         mode = ViewMode.FOLDER;
         updateChipsUI();
         updateNavUI();
         loadAndRender(false);
+    }
+
+    private void clearArchive() {
+        archivePath = null;
+        archiveInnerPath = "";
+    }
+
+    /** Entre dans une archive (ZIP/RAR/7z) : racine de l'archive, ou archive imbriquée. */
+    private void enterArchive(BookItem item) {
+        if (item.isInArchive()) {
+            // Archive dans une archive : on liste l'entrée telle quelle (best effort serveur).
+            archiveInnerPath = item.innerPath;
+        } else {
+            archivePath = item.storagePath();
+            archiveInnerPath = "";
+            currentPath = parentOf(item.path);
+        }
+        mode = ViewMode.FOLDER;
+        updateChipsUI();
+        updateNavUI();
+        loadAndRender(false);
+    }
+
+    private void navigateArchiveInner(String innerPath) {
+        archiveInnerPath = innerPath == null ? "" : innerPath;
+        mode = ViewMode.FOLDER;
+        updateChipsUI();
+        updateNavUI();
+        loadAndRender(false);
+    }
+
+    /** Retour arrière dans une archive : dossier parent, puis sortie de l'archive. */
+    private void backInArchive() {
+        String inner = archiveInnerPath == null ? "" : archiveInnerPath;
+        if (!inner.isEmpty() && !"/".equals(inner)) {
+            String parent = parentOf(inner);
+            archiveInnerPath = "/".equals(parent) ? "" : parent;
+            loadAndRender(false);
+        } else {
+            String zip = archivePath;
+            clearArchive();
+            navigateTo(parentOf(zip));
+        }
     }
 
     private static String parentOf(String path) {
@@ -856,6 +919,21 @@ public class MainActivity extends AppCompatActivity {
         }
         int idx = path.lastIndexOf('/');
         return idx <= 0 ? "/" : path.substring(0, idx);
+    }
+
+    /** Libellé parent pour la carte héro, archives comprises (books_part_1.zip › Romans). */
+    private static String heroParentLabel(String logicalPath) {
+        if (logicalPath == null) {
+            return "/";
+        }
+        int sep = logicalPath.indexOf("!/");
+        if (sep >= 0) {
+            String archive = logicalPath.substring(0, sep);
+            String innerParent = parentOf(logicalPath.substring(sep + 1));
+            String archiveName = archive.substring(archive.lastIndexOf('/') + 1);
+            return "/".equals(innerParent) ? archiveName : archiveName + " › " + innerParent;
+        }
+        return parentOf(logicalPath);
     }
 
     private void setLoading(boolean loading) {
@@ -939,7 +1017,7 @@ public class MainActivity extends AppCompatActivity {
                 break;
             case FOLDER:
             default:
-                title = "Dans ce dossier";
+                title = archivePath != null ? "Dans l'archive" : "Dans ce dossier";
                 break;
         }
         tvSectionTitle.setText(title);
@@ -947,13 +1025,15 @@ public class MainActivity extends AppCompatActivity {
 
     private void renderBreadcrumb() {
         breadcrumbRow.removeAllViews();
-        if (mode != ViewMode.FOLDER || mountPath == null || currentPath == null) {
+        boolean inArchive = archivePath != null;
+        if (mode != ViewMode.FOLDER || mountPath == null || (currentPath == null && !inArchive)) {
             breadcrumbScroll.setVisibility(View.GONE);
             return;
         }
         breadcrumbScroll.setVisibility(View.VISIBLE);
-        addBreadcrumbSegment(shortLabel(mountPath), mountPath, currentPath.equals(mountPath));
-        String relative = currentPath.startsWith(mountPath)
+        boolean atMount = !inArchive && mountPath.equals(currentPath);
+        addBreadcrumbSegment(shortLabel(mountPath), atMount, () -> navigateTo(mountPath));
+        String relative = currentPath != null && currentPath.startsWith(mountPath)
                 ? currentPath.substring(mountPath.length()) : "";
         String accumulated = mountPath;
         for (String part : relative.split("/")) {
@@ -962,12 +1042,28 @@ public class MainActivity extends AppCompatActivity {
             }
             accumulated = accumulated + "/" + part;
             final String target = accumulated;
-            boolean isLast = accumulated.equals(currentPath);
-            addBreadcrumbSegment(part, target, isLast);
+            boolean isLast = !inArchive && accumulated.equals(currentPath);
+            addBreadcrumbSegment(part, isLast, () -> navigateTo(target));
+        }
+        if (inArchive) {
+            String archiveName = archivePath.substring(archivePath.lastIndexOf('/') + 1);
+            String inner = archiveInnerPath == null ? "" : archiveInnerPath;
+            boolean atArchiveRoot = inner.isEmpty() || "/".equals(inner);
+            addBreadcrumbSegment(archiveName, atArchiveRoot, () -> navigateArchiveInner(""));
+            String accumulatedInner = "";
+            for (String part : inner.split("/")) {
+                if (TextUtils.isEmpty(part)) {
+                    continue;
+                }
+                accumulatedInner = accumulatedInner + "/" + part;
+                final String targetInner = accumulatedInner;
+                boolean isLast = accumulatedInner.equals(inner);
+                addBreadcrumbSegment(part, isLast, () -> navigateArchiveInner(targetInner));
+            }
         }
     }
 
-    private void addBreadcrumbSegment(String label, final String path, boolean isLast) {
+    private void addBreadcrumbSegment(String label, boolean isLast, Runnable onClick) {
         if (breadcrumbRow.getChildCount() > 0) {
             TextView separator = new TextView(this);
             separator.setText("›");
@@ -986,8 +1082,8 @@ public class MainActivity extends AppCompatActivity {
         segment.setTypeface(null, isLast ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL);
         segment.setFocusable(true);
         segment.setClickable(true);
-        if (!isLast) {
-            segment.setOnClickListener(v -> navigateTo(path));
+        if (!isLast && onClick != null) {
+            segment.setOnClickListener(v -> onClick.run());
         }
         breadcrumbRow.addView(segment);
     }
@@ -1019,8 +1115,16 @@ public class MainActivity extends AppCompatActivity {
             coverBg.setColor(getResources().getColor(R.color.book_accent_soft));
             letters.setVisibility(View.GONE);
             coverIcon.setVisibility(View.VISIBLE);
+            coverIcon.setImageResource(R.drawable.ic_tb_folder);
             coverIcon.setColorFilter(getResources().getColor(R.color.book_accent));
             format.setText("DOSSIER");
+        } else if (item.isArchiveFile()) {
+            coverBg.setColor(getResources().getColor(R.color.book_accent_soft));
+            letters.setVisibility(View.GONE);
+            coverIcon.setVisibility(View.VISIBLE);
+            coverIcon.setImageResource(R.drawable.ic_tb_archive);
+            coverIcon.setColorFilter(getResources().getColor(R.color.book_accent));
+            format.setText(BookFormats.formatLabel(item.name));
         } else {
             coverBg.setColor(BookFormats.coverColor(item.displayTitle()));
             letters.setVisibility(View.VISIBLE);
@@ -1041,7 +1145,7 @@ public class MainActivity extends AppCompatActivity {
         }
         cover.setBackground(coverBg);
 
-        title.setText(item.isDir ? item.name : item.displayTitle());
+        title.setText(item.isDir || item.isArchiveFile() ? item.name : item.displayTitle());
         if (item.isDir) {
             meta.setText("Dossier Terabox");
         } else {
@@ -1061,7 +1165,13 @@ public class MainActivity extends AppCompatActivity {
 
         cell.setOnClickListener(v -> {
             if (item.isDir) {
-                navigateTo(item.path);
+                if (item.isInArchive()) {
+                    navigateArchiveInner(item.innerPath);
+                } else {
+                    navigateTo(item.path);
+                }
+            } else if (item.isArchiveFile()) {
+                enterArchive(item);
             } else {
                 openReader(item);
             }
@@ -1074,6 +1184,14 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void showEmptyForMode() {
+        if (archivePath != null && mode == ViewMode.FOLDER) {
+            showEmpty("Archive vide ou illisible",
+                    "Aucun livre lisible dans ce dossier de l'archive. "
+                            + "Si l'archive est protégée par un mot de passe ou découpée en plusieurs "
+                            + "volumes liés, ouvrez-la depuis le Mode Web (globe en haut à droite).",
+                    "Réessayer", () -> loadAndRender(true));
+            return;
+        }
         switch (mode) {
             case DOWNLOADS:
                 showEmpty("Rien de téléchargé pour le moment",
@@ -1099,7 +1217,7 @@ public class MainActivity extends AppCompatActivity {
                 break;
             case ALL:
                 showEmpty("Aucun livre trouvé",
-                        "TeraBook n'a trouvé aucun livre (PDF, EPUB, TXT, MOBI…) dans ce montage "
+                        "TeraBook n'a trouvé aucun livre (PDF, EPUB, TXT, MOBI…) ni archive ZIP "
                                 + "Terabox. Vérifiez le dossier choisi dans Terabox.",
                         "Ouvrir le Mode Web", () -> openWeb(false, null));
                 break;
@@ -1117,6 +1235,7 @@ public class MainActivity extends AppCompatActivity {
     private void showNoMount() {
         mountPath = null;
         currentPath = null;
+        clearArchive();
         scanCache = null;
         booksGrid.removeAllViews();
         updateHero();
@@ -1174,7 +1293,7 @@ public class MainActivity extends AppCompatActivity {
             tvHeroKicker.setText("REPRENDRE LA LECTURE");
             tvHeroTitle.setText(TextUtils.isEmpty(progress.name)
                     ? shortLabel(latestPath) : BookFormats.cleanTitle(progress.name));
-            tvHeroSub.setText(parentOf(latestPath) + " · " + progress.percent() + " % lu");
+            tvHeroSub.setText(heroParentLabel(latestPath) + " · " + progress.percent() + " % lu");
             pbHeroProgress.setVisibility(View.VISIBLE);
             pbHeroProgress.setProgress(progress.percent());
             tvHeroAction.setText("Reprendre");
@@ -1213,7 +1332,7 @@ public class MainActivity extends AppCompatActivity {
             BookStore.Progress progress = store.getProgress(latestPath);
             String name = TextUtils.isEmpty(progress.name)
                     ? latestPath.substring(latestPath.lastIndexOf('/') + 1) : progress.name;
-            openReader(new BookItem(latestPath, name, false, 0, 0, ""));
+            openReader(BookItem.fromLogicalPath(latestPath, name));
             return;
         }
         if (mountPath == null) {
@@ -1238,11 +1357,14 @@ public class MainActivity extends AppCompatActivity {
      * page-par-page reste disponible en option « Lecteur rapide intégré »
      * (appui long), jamais par défaut.
      * EPUB/TXT passent par {@link ReaderActivity} ; MOBI/AZW3/CBZ y sont
-     * téléchargés puis délégués à une liseuse externe.
+     * téléchargés puis délégués à une liseuse externe. Les PDF <b>à l'intérieur
+     * d'une archive</b> passent aussi par {@link ReaderActivity} : téléchargement
+     * de l'entrée seule, puis visionneuse PDF système si disponible
+     * (repli : PdfRenderer intégré).
      */
     private void openReader(BookItem item) {
         store.addRecent(item.path);
-        if (BookFormats.PDF.contains(item.extension())) {
+        if (BookFormats.PDF.contains(item.extension()) && !item.isInArchive()) {
             openPdfBaseViewer(item);
         } else {
             startReaderActivity(item);
@@ -1259,6 +1381,10 @@ public class MainActivity extends AppCompatActivity {
         Intent intent = new Intent(this, ReaderActivity.class);
         intent.putExtra(ReaderActivity.EXTRA_PATH, item.path);
         intent.putExtra(ReaderActivity.EXTRA_TITLE, item.displayTitle());
+        if (item.isInArchive()) {
+            intent.putExtra(ReaderActivity.EXTRA_ARCHIVE_PATH, item.archivePath);
+            intent.putExtra(ReaderActivity.EXTRA_INNER_PATH, item.innerPath);
+        }
         startActivity(intent);
     }
 
@@ -1297,7 +1423,11 @@ public class MainActivity extends AppCompatActivity {
                     .setItems(new String[]{"Ouvrir le dossier", "Copier le chemin Terabox"},
                             (dialog, which) -> {
                                 if (which == 0) {
-                                    navigateTo(item.path);
+                                    if (item.isInArchive()) {
+                                        navigateArchiveInner(item.innerPath);
+                                    } else {
+                                        navigateTo(item.path);
+                                    }
                                 } else {
                                     copyToClipboard(item.path);
                                 }
@@ -1306,9 +1436,26 @@ public class MainActivity extends AppCompatActivity {
                     .show();
             return;
         }
+        if (item.isArchiveFile()) {
+            new AlertDialog.Builder(this)
+                    .setTitle(item.name)
+                    .setItems(new String[]{"Ouvrir l'archive", "Copier le chemin Terabox", "Détails"},
+                            (dialog, which) -> {
+                                if (which == 0) {
+                                    enterArchive(item);
+                                } else if (which == 1) {
+                                    copyToClipboard(item.path);
+                                } else {
+                                    showDetails(item);
+                                }
+                            })
+                    .setNegativeButton("Annuler", null)
+                    .show();
+            return;
+        }
         boolean favorite = store.isFavorite(item.path);
         boolean downloaded = BookCache.hasLocalCopy(this, item.path);
-        boolean isPdf = BookFormats.PDF.contains(item.extension());
+        boolean isPdf = BookFormats.PDF.contains(item.extension()) && !item.isInArchive();
         final List<String> actions = new ArrayList<>();
         // PDF : lecture par défaut = visionneuse d'origine ; le lecteur rapide
         // intégré (PdfRenderer) n'est qu'une option secondaire explicite.
@@ -1368,12 +1515,18 @@ public class MainActivity extends AppCompatActivity {
         bg.execute(() -> {
             try {
                 OpenListApi client = ensureApi();
-                client.download(item.path, dest, p -> ui.post(() -> {
+                OpenListApi.ProgressCallback progressCallback = p -> ui.post(() -> {
                     if (p >= 0) {
                         bar.setProgress(p);
                         percent.setText(p + " %");
                     }
-                }));
+                });
+                if (item.isInArchive()) {
+                    // Un seul livre est extrait de l'archive, jamais l'archive entière.
+                    client.downloadArchiveEntry(item.archivePath, item.innerPath, dest, progressCallback);
+                } else {
+                    client.download(item.path, dest, progressCallback);
+                }
                 store.registerDownloaded(item.path);
                 ui.post(() -> {
                     dialog.dismiss();
@@ -1409,6 +1562,9 @@ public class MainActivity extends AppCompatActivity {
     private void showDetails(BookItem item) {
         StringBuilder sb = new StringBuilder();
         sb.append(item.path).append("\n\n");
+        if (item.isInArchive()) {
+            sb.append("Archive : ").append(item.archivePath).append("\n");
+        }
         sb.append("Format : ").append(BookFormats.formatLabel(item.name)).append("\n");
         if (item.size > 0) {
             sb.append("Taille : ").append(BookFormats.humanSize(item.size)).append("\n");

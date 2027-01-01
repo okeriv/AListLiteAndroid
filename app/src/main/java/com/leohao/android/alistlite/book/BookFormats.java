@@ -21,6 +21,13 @@ public final class BookFormats {
     /** Livres reconnus mais délégués à une application externe. */
     public static final Set<String> EXTERNAL = new HashSet<>(Arrays.asList(
             "mobi", "azw3", "azw", "cbz", "cbr", "djvu", "chm"));
+    /**
+     * Archives contenant des livres (ex. collections {@code books_part_*.zip}).
+     * TeraBook les affiche comme des collections navigables et télécharge
+     * les livres un par un depuis l'archive, sans rapatrier l'archive entière.
+     */
+    public static final Set<String> ARCHIVE_FILES = new HashSet<>(Arrays.asList(
+            "zip", "rar", "7z"));
 
     private BookFormats() {
     }
@@ -38,7 +45,13 @@ public final class BookFormats {
 
     public static boolean isBookFile(String fileName) {
         String ext = extensionOf(fileName);
-        return PDF.contains(ext) || EPUB.contains(ext) || TEXT.contains(ext) || EXTERNAL.contains(ext);
+        return PDF.contains(ext) || EPUB.contains(ext) || TEXT.contains(ext)
+                || EXTERNAL.contains(ext) || ARCHIVE_FILES.contains(ext);
+    }
+
+    /** True si le fichier est une archive de livres (ZIP/RAR/7z) navigable dans l'app. */
+    public static boolean isArchiveFile(String fileName) {
+        return ARCHIVE_FILES.contains(extensionOf(fileName));
     }
 
     public static boolean isNativeReadable(String fileName) {
