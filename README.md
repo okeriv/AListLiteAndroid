@@ -30,7 +30,7 @@
 - **Recherche** plein texte insensible aux accents (balayage récursif borné de la bibliothèque)
   et **filtres** Tous / PDF / EPUB / TXT / Favoris / Hors-ligne.
 - **Carte « Reprendre la lecture »**, progression par livre, favoris et lectures récentes (persistés localement).
-- **Lecteur intégré** : PDF page par page (`PdfRenderer`, tap gauche/droite, curseur, boutons volume),
+- **PDF = lecteur d'origine, inchangé** : un PDF s'ouvre dans la visionneuse OpenList intégrée (Mode Web : zoom, recherche dans le texte, vignettes des pages, rotation, plein écran…), exactement comme dans l'ancienne interface. Le « Lecteur rapide intégré » page par page (`PdfRenderer`, tap gauche/droite, curseur, boutons volume) reste disponible en option (appui long sur le livre). Pour EPUB/TXT en revanche, lecture native via le **lecteur intégré** :
   EPUB chapitre par chapitre (lecture de l'OPF), TXT découpé en blocs ; mode nuit, taille de police,
   sommaire. MOBI/AZW3/CBZ sont téléchargés puis ouverts avec une liseuse externe ou partagés.
 - **Hors-ligne** : téléchargement depuis Terabox (URL directe du driver via `/api/fs/get`) mis en cache ;

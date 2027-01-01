@@ -63,8 +63,12 @@ import javax.xml.parsers.DocumentBuilderFactory;
 /**
  * Lecteur TeraBook intégré.
  * <ul>
- *   <li><b>PDF</b> : rendu page par page ({@code PdfRenderer}), tap gauche/droite,
- *       curseur de pagination, reprise à la page sauvegardée.</li>
+ *   <li><b>PDF</b> : uniquement via l'option explicite « Lecteur rapide intégré »
+ *       du menu long-presse — rendu page par page ({@code PdfRenderer}), tap gauche/droite,
+ *       curseur de pagination, reprise à la page sauvegardée. Par défaut, les PDF
+ *       s'ouvrent dans la visionneuse d'origine d'OpenList (WebView, toutes
+ *       ses fonctionnalités : zoom, recherche, vignettes, plein écran…),
+ *       exactement comme dans l'ancienne interface.</li>
  *   <li><b>EPUB</b> : décompression + lecture de l'OPF (spine), chapitres défilants.</li>
  *   <li><b>TXT/MD</b> : découpage en blocs défilants.</li>
  *   <li><b>MOBI/AZW3/CBZ…</b> : téléchargement puis ouverture externe / partage.</li>

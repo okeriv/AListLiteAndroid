@@ -82,7 +82,8 @@ import java.util.concurrent.TimeUnit;
  * détection automatique du montage Terabox OpenList, navigation dans les
  * dossiers, recherche plein texte (accents ignorés), filtres par format,
  * favoris, téléchargements hors-ligne, grande carte « Reprendre la lecture »
- * et lecteur intégré ({@link ReaderActivity}).
+ * et lecture : PDF dans la visionneuse d'origine OpenList (Mode Web),
+ * EPUB/TXT dans le lecteur intégré ({@link ReaderActivity}).
  * <p>
  * Le service OpenList embarqué reste le moteur (Terabox est monté par son
  * driver) : démarrage automatique, pastille d'état en haut, tuile QS et
@@ -1228,12 +1229,65 @@ public class MainActivity extends AppCompatActivity {
 
     // ==================== Actions livre ====================
 
+    /**
+     * Point d'entrée de lecture. Choix produit explicite (retour utilisateur) :
+     * les <b>PDF</b> s'ouvrent dans le lecteur PDF d'origine d'OpenList
+     * ({@link #openPdfBaseViewer}), exactement comme dans l'ancienne interface —
+     * viewer pdfium embarqué au frontend : zoom/pinch, recherche dans le texte,
+     * vignettes des pages, rotation, plein écran, etc. Notre PdfRenderer
+     * page-par-page reste disponible en option « Lecteur rapide intégré »
+     * (appui long), jamais par défaut.
+     * EPUB/TXT passent par {@link ReaderActivity} ; MOBI/AZW3/CBZ y sont
+     * téléchargés puis délégués à une liseuse externe.
+     */
     private void openReader(BookItem item) {
         store.addRecent(item.path);
+        if (BookFormats.PDF.contains(item.extension())) {
+            openPdfBaseViewer(item);
+        } else {
+            startReaderActivity(item);
+        }
+    }
+
+    /** Lecteur rapide intégré (PdfRenderer), réservé à l'option explicite du menu long-presse. */
+    private void openNativePdfReader(BookItem item) {
+        store.addRecent(item.path);
+        startReaderActivity(item);
+    }
+
+    private void startReaderActivity(BookItem item) {
         Intent intent = new Intent(this, ReaderActivity.class);
         intent.putExtra(ReaderActivity.EXTRA_PATH, item.path);
         intent.putExtra(ReaderActivity.EXTRA_TITLE, item.displayTitle());
         startActivity(intent);
+    }
+
+    /**
+     * Ouvre un PDF dans la visionneuse d'origine d'OpenList : même comportement
+     * qu'en naviguant dans le Mode Web (route SPA du fichier → preview pdfium
+     * sur {@code raw_url}), avec toutes ses fonctionnalités. Si le service est
+     * indisponible, repli sur le lecteur rapide intégré.
+     */
+    private void openPdfBaseViewer(BookItem item) {
+        if (alistServer == null || !alistServer.hasRunning()) {
+            startReaderActivity(item);
+            return;
+        }
+        try {
+            String base = alistServer.getServerAddress();
+            String url = base + Uri.encode(item.path, "/");
+            BookStore.Progress progress = store.getProgress(item.path);
+            if (progress != null && progress.index > 0) {
+                // Pdfium/pdf.js honorent #page= quand le viewer le supporte ; sinon ignoré.
+                url += "#page=" + (progress.index + 1);
+            }
+            Intent intent = new Intent(this, WebLibraryActivity.class);
+            intent.putExtra(WebLibraryActivity.EXTRA_OPEN_URL, url);
+            startActivity(intent);
+        } catch (Exception e) {
+            AppLog.w(TAG, "openPdfBaseViewer failed, fallback to native reader: " + e.getMessage());
+            startReaderActivity(item);
+        }
     }
 
     private void showItemActions(final BookItem item) {
@@ -1254,42 +1308,40 @@ public class MainActivity extends AppCompatActivity {
         }
         boolean favorite = store.isFavorite(item.path);
         boolean downloaded = BookCache.hasLocalCopy(this, item.path);
-        String[] actions = {
-                "Lire",
-                favorite ? "Retirer des favoris" : "Ajouter aux favoris",
-                downloaded ? "Déjà téléchargé" : "Télécharger hors-ligne",
-                "Ouvrir avec une autre application",
-                "Copier le chemin Terabox",
-                "Détails"
-        };
+        boolean isPdf = BookFormats.PDF.contains(item.extension());
+        final List<String> actions = new ArrayList<>();
+        // PDF : lecture par défaut = visionneuse d'origine ; le lecteur rapide
+        // intégré (PdfRenderer) n'est qu'une option secondaire explicite.
+        actions.add(isPdf ? "Lire (visionneuse d'origine)" : "Lire");
+        if (isPdf) {
+            actions.add("Lecteur rapide intégré (page par page)");
+        }
+        actions.add(favorite ? "Retirer des favoris" : "Ajouter aux favoris");
+        actions.add(downloaded ? "Déjà téléchargé" : "Télécharger hors-ligne");
+        actions.add("Ouvrir avec une autre application");
+        actions.add("Copier le chemin Terabox");
+        actions.add("Détails");
         new AlertDialog.Builder(this)
                 .setTitle(item.displayTitle())
-                .setItems(actions, (dialog, which) -> {
-                    switch (which) {
-                        case 0:
-                            openReader(item);
-                            break;
-                        case 1:
-                            boolean added = store.toggleFavorite(item.path);
-                            showToast(added ? "Ajouté aux favoris" : "Retiré des favoris");
-                            renderItems(lastRendered);
-                            break;
-                        case 2:
-                            if (!downloaded) {
-                                downloadOffline(item);
-                            }
-                            break;
-                        case 3:
-                            openExternal(item);
-                            break;
-                        case 4:
-                            copyToClipboard(item.path);
-                            break;
-                        case 5:
-                            showDetails(item);
-                            break;
-                        default:
-                            break;
+                .setItems(actions.toArray(new String[0]), (dialog, which) -> {
+                    String action = actions.get(which);
+                    if ("Lire (visionneuse d'origine)".equals(action) || "Lire".equals(action)) {
+                        openReader(item);
+                    } else if ("Lecteur rapide intégré (page par page)".equals(action)) {
+                        openNativePdfReader(item);
+                    } else if (action.startsWith("Retirer des favoris")
+                            || action.startsWith("Ajouter aux favoris")) {
+                        boolean added = store.toggleFavorite(item.path);
+                        showToast(added ? "Ajouté aux favoris" : "Retiré des favoris");
+                        renderItems(lastRendered);
+                    } else if ("Télécharger hors-ligne".equals(action)) {
+                        downloadOffline(item);
+                    } else if ("Ouvrir avec une autre application".equals(action)) {
+                        openExternal(item);
+                    } else if ("Copier le chemin Terabox".equals(action)) {
+                        copyToClipboard(item.path);
+                    } else if ("Détails".equals(action)) {
+                        showDetails(item);
                     }
                 })
                 .setNegativeButton("Annuler", null)
