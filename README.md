@@ -19,6 +19,29 @@
 | 🩺 | 诊断 | 存储诊断、一键排障包（脱敏后分享）、配置导出与导入 |
 | 🎨 | 个性化 | 6 种主题色、深浅色自适应、TV 遥控器适配 |
 
+
+## 📚 TeraBook — nouvelle interface de lecture (Terabox)
+
+> **FR** — L'écran d'accueil a été entièrement repensé : ce n'est plus un navigateur web,
+> mais une vraie bibliothèque pour lire vos livres stockés sur **Terabox**.
+
+- **Détection automatique du montage Terabox** OpenList (`driver = Terabox`) via l'API `/api/admin/storage/list` ;
+  navigation dans les dossiers (`/api/fs/list`), seuls les livres (PDF, EPUB, TXT, MOBI, AZW3, CBZ…) sont affichés.
+- **Recherche** plein texte insensible aux accents (balayage récursif borné de la bibliothèque)
+  et **filtres** Tous / PDF / EPUB / TXT / Favoris / Hors-ligne.
+- **Carte « Reprendre la lecture »**, progression par livre, favoris et lectures récentes (persistés localement).
+- **Lecteur intégré** : PDF page par page (`PdfRenderer`, tap gauche/droite, curseur, boutons volume),
+  EPUB chapitre par chapitre (lecture de l'OPF), TXT découpé en blocs ; mode nuit, taille de police,
+  sommaire. MOBI/AZW3/CBZ sont téléchargés puis ouverts avec une liseuse externe ou partagés.
+- **Hors-ligne** : téléchargement depuis Terabox (URL directe du driver via `/api/fs/get`) mis en cache ;
+  appui long sur un livre pour télécharger, mettre en favori, copier le chemin, voir les détails.
+- Le **service** reste géré depuis la pastille en haut à droite (démarrage auto conservé, tuile QS, raccourcis).
+  L'ancienne interface WebView OpenList est toujours disponible via le **globe « Mode Web »**
+  (`WebLibraryActivity`) : montage du cookie Terabox, réglages avancés, dépannage, guide WebDAV.
+
+**Mise en route** : lancez le service, ouvrez le Mode Web, créez un montage « Terabox » avec le cookie de
+votre compte terabox.com, puis revenez à « Ma bibliothèque » — vos livres apparaissent automatiquement.
+
 ## 📦 安装与要求
 
 支持 `arm64-v8a`、`armeabi-v7a`、`x86_64`、`x86`，最低 Android 5.0（API 21），适配手机与 TV。

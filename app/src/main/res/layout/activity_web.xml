@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Mode Web OpenList (ancien écran) : conservé en secours pour la gestion
+     des montages Terabox, les réglages serveur et le dépannage. -->
+<RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/ios_background">
+
+    <LinearLayout
+        android:id="@+id/web_toolbar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:background="@color/ios_surface"
+        android:elevation="1dp"
+        android:paddingStart="6dp"
+        android:paddingEnd="6dp"
+        android:paddingTop="6dp"
+        android:paddingBottom="6dp">
+
+        <ImageButton
+            android:id="@+id/btn_web_back"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:src="@drawable/ic_tb_chevron_left"
+            android:tint="@color/ios_text_primary"
+            android:contentDescription="Retour à TeraBook" />
+
+        <TextView
+            android:id="@+id/tv_web_title"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:maxLines="1"
+            android:ellipsize="end"
+            android:text="OpenList Web"
+            android:textSize="16sp"
+            android:textStyle="bold"
+            android:textColor="@color/ios_text_primary" />
+
+        <ImageButton
+            android:id="@+id/btn_web_refresh"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:src="@drawable/refresh"
+            android:tint="@color/ios_text_primary"
+            android:contentDescription="Actualiser" />
+
+        <ImageButton
+            android:id="@+id/btn_showPopupMenu"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:src="@drawable/more"
+            android:tint="@color/ios_text_primary"
+            android:contentDescription="Plus d'options" />
+    </LinearLayout>
+
+    <ProgressBar
+        android:id="@+id/pb_web_loading"
+        style="?android:attr/progressBarStyleHorizontal"
+        android:layout_width="match_parent"
+        android:layout_height="3dp"
+        android:layout_below="@id/web_toolbar"
+        android:max="100"
+        android:progressDrawable="@drawable/bg_book_progress"
+        android:visibility="gone" />
+
+    <WebView
+        android:id="@+id/webview_alist"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:layout_below="@id/web_toolbar"
+        android:background="@android:color/transparent" />
+
+    <FrameLayout
+        android:id="@+id/video_container"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
+</RelativeLayout>

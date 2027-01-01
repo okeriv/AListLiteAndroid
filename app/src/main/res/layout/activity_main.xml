@@ -1,182 +1,507 @@
 <?xml version="1.0" encoding="utf-8"?>
-<RelativeLayout
-    xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
+<!--
+  TeraBook — NOUVELLE interface principale (remplace l'ancien écran WebView iOS).
+  Bibliothèque de lecture pour les livres stockés sur Terabox (montés via OpenList).
+  L'ancien WebView OpenList reste accessible via WebLibraryActivity ("Mode Web").
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/ios_background"
+    android:orientation="vertical"
+    android:background="@color/book_bg"
     tools:context=".MainActivity">
 
-    <!-- iOS 风格导航栏 -->
-    <androidx.appcompat.widget.Toolbar
-        android:id="@+id/toolbar"
-        android:focusable="false"
+    <!-- ===== En-tête ===== -->
+    <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="48dp"
-        android:background="@color/ios_surface"
-        android:elevation="0.5dp">
-
-        <RelativeLayout
-            android:layout_width="match_parent"
-            android:layout_height="match_parent">
-
-            <!-- 左侧导航按钮组 -->
-            <LinearLayout
-                android:id="@+id/nav_buttons_left"
-                android:layout_width="wrap_content"
-                android:layout_height="match_parent"
-                android:layout_alignParentStart="true"
-                android:layout_centerVertical="true"
-                android:orientation="horizontal"
-                android:paddingStart="8dp">
-
-                <ImageButton
-                    android:id="@+id/btn_refresh"
-                    android:focusable="true"
-                    android:background="@drawable/ios_fab_background"
-                    android:foreground="?attr/selectableItemBackgroundBorderless"
-                    android:layout_width="36dp"
-                    android:layout_height="36dp"
-                    android:scaleType="centerInside"
-                    android:layout_gravity="center_vertical"
-                    android:layout_marginEnd="8dp"
-                    android:tooltipText="@string/tooltip_refresh"
-                    android:onClick="refreshWebPage"
-                    android:src="@drawable/refresh"
-                    android:tint="#FFFFFF"/>
-
-                <ImageButton
-                    android:id="@+id/btn_webViewGoBack"
-                    android:focusable="true"
-                    android:background="?attr/selectableItemBackgroundBorderless"
-                    android:layout_width="36dp"
-                    android:layout_height="36dp"
-                    android:scaleType="centerInside"
-                    android:layout_gravity="center_vertical"
-                    android:layout_marginEnd="6dp"
-                    android:tooltipText="@string/tooltip_go_back"
-                    android:onClick="webViewGoBackOrForward"
-                    android:src="@drawable/go_back"/>
-
-                <ImageButton
-                    android:id="@+id/btn_webViewGoForward"
-                    android:focusable="true"
-                    android:background="?attr/selectableItemBackgroundBorderless"
-                    android:layout_width="36dp"
-                    android:layout_height="36dp"
-                    android:scaleType="centerInside"
-                    android:layout_gravity="center_vertical"
-                    android:tooltipText="@string/tooltip_go_forward"
-                    android:onClick="webViewGoBackOrForward"
-                    android:src="@drawable/go_forward"/>
-            </LinearLayout>
-
-            <!-- 标题独立居中 -->
-            <TextView
-                android:id="@+id/tv_app_info"
-                android:focusable="true"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_centerInParent="true"
-                android:textSize="18sp"
-                android:textColor="@color/ios_text_primary"
-                android:fontFamily="sans-serif-medium"
-                android:clickable="true"
-                android:tooltipText="@string/tooltip_homepage"
-                android:onClick="jumpToHomepage"
-                android:text="@string/app_name_ext"/>
-
-            <!-- HTTPS 浮动在标题右侧 -->
-            <TextView
-                android:id="@+id/tv_ssl_indicator"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:textSize="12sp"
-                android:textColor="@color/ios_success"
-                android:fontFamily="sans-serif-medium"
-                android:text="HTTPS"
-                android:layout_toEndOf="@id/tv_app_info"
-                android:layout_alignTop="@id/tv_app_info"
-                android:layout_alignBottom="@id/tv_app_info"
-                android:layout_marginStart="5dp"
-                android:paddingStart="5dp"
-                android:paddingEnd="5dp"
-                android:gravity="center_vertical"
-                android:visibility="gone"/>
-
-            <!-- 右侧按钮组 -->
-            <LinearLayout
-                android:layout_width="wrap_content"
-                android:layout_height="match_parent"
-                android:layout_alignParentEnd="true"
-                android:layout_centerVertical="true"
-                android:orientation="horizontal"
-                android:paddingEnd="4dp">
-
-                <ImageButton
-                    android:id="@+id/btn_showPopupMenu"
-                    android:focusable="true"
-                    android:background="?attr/selectableItemBackgroundBorderless"
-                    android:layout_width="32dp"
-                    android:layout_height="32dp"
-                    android:scaleType="centerInside"
-                    android:layout_gravity="center_vertical"
-                    android:tooltipText="@string/tooltip_more"
-                    android:onClick="showPopupMenu"
-                    android:src="@drawable/more"/>
-
-                <com.kyleduo.switchbutton.SwitchButton
-                    android:id="@+id/switchButton"
-                    android:focusable="true"
-                    style="@style/SwitchButtonStyle"
-                    android:layout_width="56dp"
-                    android:layout_height="28dp"
-                    android:checked="false"
-                    android:layout_gravity="center_vertical"
-                    app:kswAnimationDuration="250"
-                    app:kswBackDrawable="@drawable/ios_back_drawable"
-                    app:kswThumbDrawable="@drawable/ios_thumb_selector"
-                    app:kswThumbMarginLeft="2dp"
-                    app:kswThumbMarginBottom="1dp"
-                    app:kswThumbMarginTop="3dp"/>
-            </LinearLayout>
-        </RelativeLayout>
-    </androidx.appcompat.widget.Toolbar>
-
-    <!-- iOS 风格状态指示卡片 -->
-    <TextView
-        android:id="@+id/tv_alist_status"
-        android:text="@string/alist_service_not_running"
-        android:textSize="14sp"
-        android:textColor="@color/ios_text_secondary"
-        android:fontFamily="sans-serif"
-        android:layout_below="@id/toolbar"
-        android:layout_marginLeft="12dp"
-        android:layout_marginRight="12dp"
-        android:layout_marginTop="8dp"
-        android:paddingTop="10dp"
-        android:paddingBottom="10dp"
-        android:paddingStart="14dp"
-        android:paddingEnd="14dp"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
         android:gravity="center_vertical"
-        android:clickable="true"
-        android:onClick="copyAddressToClipboard"
-        android:background="@drawable/popup_menu_border"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"/>
+        android:paddingStart="20dp"
+        android:paddingEnd="14dp"
+        android:paddingTop="14dp"
+        android:paddingBottom="6dp">
 
-    <!-- WebView 内容区域：全宽铺满，背景透明避免加载时出现白框 -->
-    <WebView
-        android:id="@+id/webview_alist"
-        android:layout_below="@id/tv_alist_status"
-        android:background="@android:color/transparent"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"/>
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical">
 
-    <!-- 全屏视频容器 -->
-    <FrameLayout
-        android:id="@+id/video_container"
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="TeraBook"
+                android:textSize="13sp"
+                android:textStyle="bold"
+                android:letterSpacing="0.14"
+                android:textColor="@color/book_accent" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:text="Ma bibliothèque"
+                android:textSize="28sp"
+                android:textStyle="bold"
+                android:fontFamily="serif"
+                android:textColor="@color/book_ink" />
+        </LinearLayout>
+
+        <!-- État du service OpenList (Terabox) : tactile = marche / arrêt -->
+        <LinearLayout
+            android:id="@+id/service_pill"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:focusable="true"
+            android:clickable="true"
+            android:foreground="?attr/selectableItemBackgroundBorderless"
+            android:background="@drawable/bg_chip"
+            android:paddingStart="12dp"
+            android:paddingEnd="12dp"
+            android:paddingTop="8dp"
+            android:paddingBottom="8dp">
+
+            <TextView
+                android:id="@+id/tv_service_dot"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="●"
+                android:textSize="12sp"
+                android:textColor="@color/book_ink_secondary" />
+
+            <TextView
+                android:id="@+id/tv_service_state"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="6dp"
+                android:text="Service arrêté"
+                android:textSize="12sp"
+                android:textStyle="bold"
+                android:textColor="@color/book_ink" />
+
+            <ImageView
+                android:id="@+id/btn_service_power"
+                android:layout_width="18dp"
+                android:layout_height="18dp"
+                android:layout_marginStart="8dp"
+                android:src="@drawable/ic_tb_power"
+                android:tint="@color/book_accent" />
+        </LinearLayout>
+
+        <ImageButton
+            android:id="@+id/btn_open_web"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:layout_marginStart="6dp"
+            android:focusable="true"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:src="@drawable/ic_tb_globe"
+            android:tint="@color/book_ink"
+            android:tooltipText="Mode Web OpenList" />
+    </LinearLayout>
+
+    <ProgressBar
+        android:id="@+id/pb_loading"
+        style="?android:attr/progressBarStyleHorizontal"
         android:layout_width="match_parent"
-        android:layout_height="match_parent"/>
-</RelativeLayout>
+        android:layout_height="3dp"
+        android:max="100"
+        android:progressDrawable="@drawable/bg_book_progress"
+        android:visibility="gone" />
+
+    <!-- ===== Contenu défilant ===== -->
+    <androidx.swiperefreshlayout.widget.SwipeRefreshLayout
+        android:id="@+id/swipe_refresh"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+
+        <ScrollView
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:fillViewport="true">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:paddingBottom="24dp">
+
+                <!-- Carte héro : reprise de lecture OU état Terabox -->
+                <LinearLayout
+                    android:id="@+id/hero_card"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="20dp"
+                    android:layout_marginEnd="20dp"
+                    android:layout_marginTop="10dp"
+                    android:orientation="vertical"
+                    android:background="@drawable/bg_book_hero"
+                    android:focusable="true"
+                    android:clickable="true"
+                    android:foreground="?attr/selectableItemBackgroundBorderless"
+                    android:paddingStart="20dp"
+                    android:paddingEnd="20dp"
+                    android:paddingTop="18dp"
+                    android:paddingBottom="18dp">
+
+                    <TextView
+                        android:id="@+id/tv_hero_kicker"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="TERABOX"
+                        android:textSize="11sp"
+                        android:textStyle="bold"
+                        android:letterSpacing="0.18"
+                        android:textColor="@color/book_gold" />
+
+                    <TextView
+                        android:id="@+id/tv_hero_title"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:maxLines="2"
+                        android:ellipsize="end"
+                        android:text="Connexion à Terabox…"
+                        android:textSize="20sp"
+                        android:textStyle="bold"
+                        android:fontFamily="serif"
+                        android:textColor="@color/book_on_hero" />
+
+                    <TextView
+                        android:id="@+id/tv_hero_sub"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:maxLines="2"
+                        android:ellipsize="end"
+                        android:textSize="13sp"
+                        android:textColor="@color/book_on_hero_dim" />
+
+                    <ProgressBar
+                        android:id="@+id/pb_hero_progress"
+                        style="?android:attr/progressBarStyleHorizontal"
+                        android:layout_width="match_parent"
+                        android:layout_height="6dp"
+                        android:layout_marginTop="12dp"
+                        android:max="100"
+                        android:progress="0"
+                        android:progressDrawable="@drawable/bg_book_progress"
+                        android:visibility="gone" />
+
+                    <TextView
+                        android:id="@+id/tv_hero_action"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:background="@drawable/bg_chip_selected"
+                        android:paddingStart="16dp"
+                        android:paddingEnd="16dp"
+                        android:paddingTop="9dp"
+                        android:paddingBottom="9dp"
+                        android:text="Analyser ma bibliothèque"
+                        android:textSize="13sp"
+                        android:textStyle="bold"
+                        android:textColor="#FFFFFF" />
+                </LinearLayout>
+
+                <!-- Recherche -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="20dp"
+                    android:layout_marginEnd="20dp"
+                    android:layout_marginTop="16dp"
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical"
+                    android:background="@drawable/bg_search_pill"
+                    android:paddingStart="16dp"
+                    android:paddingEnd="8dp"
+                    android:paddingTop="4dp"
+                    android:paddingBottom="4dp">
+
+                    <ImageView
+                        android:layout_width="20dp"
+                        android:layout_height="20dp"
+                        android:src="@drawable/ic_tb_search"
+                        android:tint="@color/book_ink_secondary" />
+
+                    <EditText
+                        android:id="@+id/et_search"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:layout_marginStart="8dp"
+                        android:background="@null"
+                        android:hint="Rechercher un livre, un auteur…"
+                        android:textSize="15sp"
+                        android:textColor="@color/book_ink"
+                        android:textColorHint="@color/book_ink_secondary"
+                        android:maxLines="1"
+                        android:inputType="text" />
+
+                    <ImageButton
+                        android:id="@+id/btn_search_clear"
+                        android:layout_width="34dp"
+                        android:layout_height="34dp"
+                        android:background="?attr/selectableItemBackgroundBorderless"
+                        android:src="@drawable/ic_tb_close"
+                        android:tint="@color/book_ink_secondary"
+                        android:visibility="gone" />
+                </LinearLayout>
+
+                <!-- Filtres -->
+                <HorizontalScrollView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="14dp"
+                    android:scrollbars="none">
+
+                    <LinearLayout
+                        android:id="@+id/chips_row"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal"
+                        android:paddingStart="20dp"
+                        android:paddingEnd="20dp" />
+                </HorizontalScrollView>
+
+                <!-- Titre de section + fil d'Ariane -->
+                <TextView
+                    android:id="@+id/tv_section_title"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="20dp"
+                    android:layout_marginTop="18dp"
+                    android:text="Tous les livres"
+                    android:textSize="19sp"
+                    android:textStyle="bold"
+                    android:fontFamily="serif"
+                    android:textColor="@color/book_ink" />
+
+                <HorizontalScrollView
+                    android:id="@+id/breadcrumb_scroll"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:scrollbars="none">
+
+                    <LinearLayout
+                        android:id="@+id/breadcrumb_row"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal"
+                        android:gravity="center_vertical"
+                        android:paddingStart="20dp"
+                        android:paddingEnd="20dp" />
+                </HorizontalScrollView>
+
+                <TextView
+                    android:id="@+id/tv_count"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="20dp"
+                    android:layout_marginTop="6dp"
+                    android:textSize="12sp"
+                    android:textColor="@color/book_ink_secondary" />
+
+                <!-- Grille des livres -->
+                <GridLayout
+                    android:id="@+id/books_grid"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="14dp"
+                    android:layout_marginEnd="14dp"
+                    android:layout_marginTop="8dp"
+                    android:columnCount="2" />
+
+                <!-- État vide / aide -->
+                <LinearLayout
+                    android:id="@+id/empty_state"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:gravity="center_horizontal"
+                    android:paddingStart="32dp"
+                    android:paddingEnd="32dp"
+                    android:paddingTop="28dp"
+                    android:paddingBottom="32dp"
+                    android:visibility="gone">
+
+                    <ImageView
+                        android:layout_width="56dp"
+                        android:layout_height="56dp"
+                        android:src="@drawable/ic_tb_open_book"
+                        android:tint="@color/book_accent" />
+
+                    <TextView
+                        android:id="@+id/tv_empty_title"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="14dp"
+                        android:gravity="center"
+                        android:text="Aucun livre ici"
+                        android:textSize="18sp"
+                        android:textStyle="bold"
+                        android:fontFamily="serif"
+                        android:textColor="@color/book_ink" />
+
+                    <TextView
+                        android:id="@+id/tv_empty_msg"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:gravity="center"
+                        android:textSize="14sp"
+                        android:lineSpacingMultiplier="1.25"
+                        android:textColor="@color/book_ink_secondary" />
+
+                    <TextView
+                        android:id="@+id/btn_empty_action"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="18dp"
+                        android:background="@drawable/bg_chip_selected"
+                        android:focusable="true"
+                        android:clickable="true"
+                        android:paddingStart="20dp"
+                        android:paddingEnd="20dp"
+                        android:paddingTop="11dp"
+                        android:paddingBottom="11dp"
+                        android:text="Ouvrir le Mode Web"
+                        android:textSize="14sp"
+                        android:textStyle="bold"
+                        android:textColor="#FFFFFF" />
+                </LinearLayout>
+            </LinearLayout>
+        </ScrollView>
+    </androidx.swiperefreshlayout.widget.SwipeRefreshLayout>
+
+    <!-- ===== Barre de navigation basse ===== -->
+    <LinearLayout
+        android:id="@+id/bottom_bar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@drawable/bg_bottom_bar"
+        android:orientation="horizontal"
+        android:paddingTop="8dp"
+        android:paddingBottom="10dp">
+
+        <LinearLayout
+            android:id="@+id/nav_library"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical"
+            android:gravity="center_horizontal"
+            android:focusable="true"
+            android:clickable="true"
+            android:foreground="?attr/selectableItemBackgroundBorderless">
+
+            <ImageView
+                android:id="@+id/nav_library_icon"
+                android:layout_width="24dp"
+                android:layout_height="24dp"
+                android:src="@drawable/ic_tb_library"
+                android:tint="@color/book_accent" />
+
+            <TextView
+                android:id="@+id/nav_library_label"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="3dp"
+                android:text="Bibliothèque"
+                android:textSize="11sp"
+                android:textStyle="bold"
+                android:textColor="@color/book_accent" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/nav_allbooks"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical"
+            android:gravity="center_horizontal"
+            android:focusable="true"
+            android:clickable="true"
+            android:foreground="?attr/selectableItemBackgroundBorderless">
+
+            <ImageView
+                android:id="@+id/nav_allbooks_icon"
+                android:layout_width="24dp"
+                android:layout_height="24dp"
+                android:src="@drawable/ic_tb_open_book"
+                android:tint="@color/book_ink_secondary" />
+
+            <TextView
+                android:id="@+id/nav_allbooks_label"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="3dp"
+                android:text="Livres"
+                android:textSize="11sp"
+                android:textColor="@color/book_ink_secondary" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/nav_downloads"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical"
+            android:gravity="center_horizontal"
+            android:focusable="true"
+            android:clickable="true"
+            android:foreground="?attr/selectableItemBackgroundBorderless">
+
+            <ImageView
+                android:id="@+id/nav_downloads_icon"
+                android:layout_width="24dp"
+                android:layout_height="24dp"
+                android:src="@drawable/ic_tb_download"
+                android:tint="@color/book_ink_secondary" />
+
+            <TextView
+                android:id="@+id/nav_downloads_label"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="3dp"
+                android:text="Téléchargés"
+                android:textSize="11sp"
+                android:textColor="@color/book_ink_secondary" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/nav_settings"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical"
+            android:gravity="center_horizontal"
+            android:focusable="true"
+            android:clickable="true"
+            android:foreground="?attr/selectableItemBackgroundBorderless">
+
+            <ImageView
+                android:id="@+id/nav_settings_icon"
+                android:layout_width="24dp"
+                android:layout_height="24dp"
+                android:src="@drawable/ic_tb_settings"
+                android:tint="@color/book_ink_secondary" />
+
+            <TextView
+                android:id="@+id/nav_settings_label"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="3dp"
+                android:text="Réglages"
+                android:textSize="11sp"
+                android:textColor="@color/book_ink_secondary" />
+        </LinearLayout>
+    </LinearLayout>
+</LinearLayout>
