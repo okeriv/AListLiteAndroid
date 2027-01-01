@@ -1,0 +1,80 @@
+name: APK simple à télécharger
+
+# Objectif : produire un APK téléchargeable depuis un téléphone, sans aucun secret.
+# Contrairement à build_and_release.yml, ce workflow :
+#  - ne demande NI Bugly, NI clé de signature (build debug non signé par une clé maison)
+#  - ne crée ni tag ni release : le résultat est une pièce jointe (artifact) du run
+#  - se lance à la main : Actions → APK simple à télécharger → Run workflow (branche master)
+# Le moteur OpenList (Go) doit être recompilé car l'AAR n'est pas dans le dépôt :
+# le run est donc long (souvent 15 à 40 minutes), c'est normal.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: 1-Code
+        uses: actions/checkout@v4
+
+      - name: 2-Go
+        uses: actions/setup-go@v4
+        with:
+          go-version: 1.24.1
+          cache-dependency-path: ${{ github.workspace }}/AListLib/sources/go.sum
+
+      - name: 3-Java et SDK Android
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+          cache: gradle
+          android-sdk-build-tools-version: '30.0.2'
+          android-sdk-platforms: 'android-34'
+
+      - name: 4-Fabriquer le moteur OpenList (long)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD_RETRIES: '3'
+        run: |
+          cd $GITHUB_WORKSPACE/AListLib/scripts
+          sh install_alist.sh
+          sh install_gomobile.sh
+          attempt=0
+          until sh build_aar.sh; do
+            attempt=$((attempt + 1))
+            if [ "$attempt" -ge "$BUILD_RETRIES" ]; then
+              echo "build_aar.sh failed after $BUILD_RETRIES attempts"
+              exit 1
+            fi
+            echo "build_aar.sh failed (attempt $attempt/$BUILD_RETRIES), retrying in 20s..."
+            sleep 20
+          done
+
+      - name: 5-Fabriquer l'APK
+        run: |
+          chmod +x gradlew
+          ./gradlew :app:assembleDebug
+
+      - name: 6-Instructions
+        run: |
+          {
+            echo "## Télécharger l'application"
+            echo ""
+            echo "En bas de cette page (section **Artifacts**), téléchargez **terabook-apk**,"
+            echo "dézippez le fichier sur votre téléphone, puis installez l'APK dedans"
+            echo "(autorisez l'installation depuis le navigateur si Android le demande)."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: 7-Publier l'APK en pièce jointe du run
+        uses: actions/upload-artifact@v4
+        with:
+          name: terabook-apk
+          path: app/build/outputs/apk/debug/*universal*debug.apk
+          if-no-files-found: error
+          retention-days: 30
